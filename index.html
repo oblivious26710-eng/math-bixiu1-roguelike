@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>函数秘境 · 数学必修一动作肉鸽</title>
+<meta name="description" content="把人教A版数学必修一做成双摇杆动作肉鸽：集合、不等式、函数、指数对数、三角函数全部变成战斗机制。支持手柄、键鼠与触屏。">
+<link rel="stylesheet" href="assets/style.css?v=1">
+</head>
+<body>
+<main id="wrap">
+  <div id="stage">
+    <canvas id="game" width="960" height="540" aria-label="函数秘境游戏画面"></canvas>
+    <div id="touch-ui" aria-hidden="true">
+      <div id="stick-left" class="stick"><i></i></div>
+      <div id="stick-right" class="stick"><i></i></div>
+      <button id="btn-dash" type="button">冲刺</button>
+      <button id="btn-bomb" type="button">爆发</button>
+    </div>
+  </div>
+  <footer>
+    <span>🎮 手柄：左摇杆移动 · 右摇杆瞄准射击 · A 冲刺 · Y 爆发 · Start 暂停</span>
+    <span>⌨️ WASD 移动 · 鼠标瞄准 · 左键射击 · Shift 冲刺 · E 爆发 · P 暂停 · M 静音</span>
+  </footer>
+</main>
+<script src="assets/questions.js?v=1"></script>
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>
