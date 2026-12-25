@@ -49,7 +49,7 @@ const UPGRADES=[
 
 let state='menu',chapter=0,unlocked=+(localStorage.getItem('fxmj_unlock')||0),best=+(localStorage.getItem('fxmj_best')||0);
 let P,enemies,bullets,ebullets,gems,parts,texts,orbs,boss,shake,hitstop,spawnT,kills,score,combo,comboT,runT,quizT,setIdx,setT,zone,levelChoices,msg,msgT,padName='';
-let menuSel=0,codex=false,muted=false,lastPad={};
+let menuSel=0,codex=false,muted=false,lastPad={},tutorial=null;
 const keys={},mouse={x:W/2,y:H/3,down:false};
 const touch={lx:0,ly:0,rx:0,ry:0,fire:false};
 
@@ -60,9 +60,10 @@ let AC=null;function beep(f,d=.07,type='square',v=.05){if(muted)return;try{AC=AC
 addEventListener('keydown',e=>{keys[e.code]=true;
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(e.code==='KeyM')muted=!muted;
- if(state==='menu'){if(e.code==='ArrowDown'||e.code==='KeyS')menuSel=(menuSel+1)%7;if(e.code==='ArrowUp'||e.code==='KeyW')menuSel=(menuSel+6)%7;
+ if(state==='menu'){if(e.code==='ArrowDown'||e.code==='KeyS')menuSel=(menuSel+1)%8;if(e.code==='ArrowUp'||e.code==='KeyW')menuSel=(menuSel+7)%8;
    if(e.code==='Enter'||e.code==='Space')menuConfirm();}
  else if(state==='levelup'){const n=['Digit1','Digit2','Digit3'].indexOf(e.code);if(n>=0)chooseUpgrade(n);}
+ else if(state==='play'&&tutorial&&e.code==='Escape'){tutorial=null;state='menu'}
  else if(state==='play'&&(e.code==='KeyP'||e.code==='Escape'))state='pause';
  else if(state==='pause'&&(e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'))state='play';
  else if((state==='over'||state==='win'||state==='clear')&&(e.code==='Enter'||e.code==='Space'))advance();
@@ -77,8 +78,8 @@ addEventListener('gamepadconnected',e=>{padName=e.gamepad.id.slice(0,28);showMsg
 function pad(){const gs=navigator.getGamepads?navigator.getGamepads():[];for(const g of gs)if(g&&g.connected)return g;return null}
 function padPressed(g,i){const now=!!(g.buttons[i]&&g.buttons[i].pressed),was=!!lastPad[i];lastPad[i]=now;return now&&!was}
 function pollPadMenus(){const g=pad();if(!g)return;
- if(state==='menu'){if(padPressed(g,13))menuSel=(menuSel+1)%7;if(padPressed(g,12))menuSel=(menuSel+6)%7;
-  if(Math.abs(g.axes[1])>.6&&!lastPad.axis){menuSel=(menuSel+(g.axes[1]>0?1:6))%7;lastPad.axis=true}if(Math.abs(g.axes[1])<.3)lastPad.axis=false;
+ if(state==='menu'){if(padPressed(g,13))menuSel=(menuSel+1)%8;if(padPressed(g,12))menuSel=(menuSel+7)%8;
+  if(Math.abs(g.axes[1])>.6&&!lastPad.axis){menuSel=(menuSel+(g.axes[1]>0?1:7))%8;lastPad.axis=true}if(Math.abs(g.axes[1])<.3)lastPad.axis=false;
   if(padPressed(g,0))menuConfirm();}
  else if(state==='levelup'){if(padPressed(g,14))menuSel=(menuSel+2)%3;if(padPressed(g,15))menuSel=(menuSel+1)%3;
   if(Math.abs(g.axes[0])>.6&&!lastPad.axis){menuSel=(menuSel+(g.axes[0]>0?1:2))%3;lastPad.axis=true}if(Math.abs(g.axes[0])<.3)lastPad.axis=false;
@@ -102,27 +103,28 @@ document.getElementById('btn-bomb').addEventListener('pointerdown',e=>{e.prevent
 /* ---------- 游戏流程 ---------- */
 function newPlayer(){return{x:W/2,y:H/2,r:15,hp:100,maxhp:100,speed:235,dmg:16,rate:4.2,shots:1,pierce:0,magnet:85,crit:.05,
  fireT:0,dashT:0,dashCd:0,dashCdMax:1.5,invuln:0,aim:0,level:1,xp:0,xpNext:6,bombs:1,bombDmg:90,vx:0,vy:0,face:1}}
-function startChapter(ch,keep){chapter=ch;const c=CHAPTERS[ch];
+function startChapter(ch,keep){tutorial=null;chapter=ch;const c=CHAPTERS[ch];
  if(!keep||!P)P=newPlayer();else{P.x=W/2;P.y=H/2;P.hp=Math.min(P.maxhp,P.hp+P.maxhp*.35);P.invuln=1.5}
  enemies=[];bullets=[];ebullets=[];gems=[];parts=[];texts=[];orbs=[];boss=null;
  shake=0;hitstop=0;spawnT=1;kills=0;combo=0;comboT=0;runT=0;quizT=14;setIdx=irand(0,SETS.length-1);setT=14;zone=null;
  if(!keep)score=0;state='play';showMsg(c.name+'\n'+c.mech,5);beep(523,.12,'triangle',.07);setTimeout(()=>beep(784,.14,'triangle',.07),110)}
 function showMsg(t,d=3){msg=t;msgT=d}
-function menuConfirm(){if(menuSel<5){if(menuSel<=unlocked)startChapter(menuSel,false);else showMsg('先通关前面的章节解锁',2)}
- else if(menuSel===5)codex=!codex;else{muted=!muted}}
-function menuClick(){for(let i=0;i<7;i++){const y=196+i*42;if(mouse.x>W/2-260&&mouse.x<W/2+260&&mouse.y>y-24&&mouse.y<y+14){menuSel=i;menuConfirm();return}}}
+function menuConfirm(){if(menuSel===0)startTutorial();
+ else if(menuSel<6){const ch=menuSel-1;if(ch<=unlocked)startChapter(ch,false);else showMsg('先通关前面的章节解锁',2)}
+ else if(menuSel===6)codex=!codex;else{muted=!muted}}
+function menuClick(){for(let i=0;i<8;i++){const y=176+i*40;if(mouse.x>W/2-260&&mouse.x<W/2+260&&mouse.y>y-24&&mouse.y<y+14){menuSel=i;menuConfirm();return}}}
 function advance(){if(state==='clear'){if(chapter>=4){state='win'}else startChapter(chapter+1,true)}
  else if(state==='over'||state==='win')state='menu'}
 function levelClick(){for(let i=0;i<3;i++){const x=W/2-330+i*225;if(mouse.x>x&&mouse.x<x+210&&mouse.y>200&&mouse.y<380)chooseUpgrade(i)}}
 function chooseUpgrade(i){if(!levelChoices||!levelChoices[i])return;levelChoices[i].apply(P);beep(880,.15,'triangle',.08);
  burst(P.x,P.y,'#ffd166',22,180);state='play';levelChoices=null}
-function gainXP(n){P.xp+=n;while(P.xp>=P.xpNext){P.xp-=P.xpNext;P.level++;P.xpNext=Math.round(P.xpNext*1.45+3);
+function gainXP(n){if(tutorial)return;P.xp+=n;while(P.xp>=P.xpNext){P.xp-=P.xpNext;P.level++;P.xpNext=Math.round(P.xpNext*1.45+3);
  levelChoices=shuffle(UPGRADES).slice(0,3);menuSel=0;state='levelup';beep(660,.18,'triangle',.09)}}
 function burst(x,y,color,n=14,sp=150){for(let i=0;i<n;i++){const a=rand(0,TAU),s=rand(sp*.3,sp);
  parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.3,.7),t:0,color,r:rand(2,4.5)})}}
 function floatText(x,y,t,color='#fff',size=16){texts.push({x,y,t,color,size,life:1.15})}
-function tryDash(){if(P.dashCd>0||P.dashT>0)return;P.dashT=.18;P.dashCd=P.dashCdMax;P.invuln=Math.max(P.invuln,.3);beep(340,.08,'sine',.05)}
-function useBomb(){if(P.bombs<=0){showMsg('爆发次数不足，升级时选「积分爆发」补充',2);return}P.bombs--;shake=14;hitstop=.06;
+function tryDash(){if(P.dashCd>0||P.dashT>0)return;if(tutorial)tutorial.dashes++;P.dashT=.18;P.dashCd=P.dashCdMax;P.invuln=Math.max(P.invuln,.3);beep(340,.08,'sine',.05)}
+function useBomb(){if(P.bombs<=0){showMsg('爆发次数不足，升级时选「积分爆发」补充',2);return}P.bombs--;if(tutorial)tutorial.bombed=true;shake=14;hitstop=.06;
  burst(P.x,P.y,'#ff9f1c',60,420);ebullets=[];beep(120,.35,'sawtooth',.09);
  for(const e of[...enemies,...(boss?[boss]:[])])damageEnemy(e,P.bombDmg,true)}
 function hurtPlayer(d){if(P.invuln>0||state!=='play')return;P.hp-=d;P.invuln=.7;shake=Math.max(shake,7);combo=0;
@@ -142,7 +144,7 @@ function spawnEnemy(kind){const side=irand(0,3);let x,y;
  if(base.kind==='sine')Object.assign(base,{r:15,hp:46*scale,maxhp:46*scale,speed:86,dmg:11,xp:2,color:'#b388ff',label:'sin'});
  if(chapter===0)base.num=irand(-5,6);
  enemies.push(base);return base}
-function spawnWave(){const c=CHAPTERS[chapter];if(boss||enemies.length>24)return;
+function spawnWave(){const c=CHAPTERS[chapter];if(tutorial||boss||enemies.length>24)return;
  if(kills>=c.quota){spawnBoss();return}
  const n=Math.min(2+Math.floor(runT/18)+chapter,7);
  for(let i=0;i<n;i++){let kind='chaser';const r=Math.random();
@@ -187,9 +189,9 @@ function spawnQuiz(){const bank=window.QUESTIONS[chapter],item=pick(bank);
 function hitOrb(o){if(o.correct){score+=300;combo+=5;P.hp=Math.min(P.maxhp,P.hp+18);P.bombs=Math.min(3,P.bombs+ (Math.random()<.4?1:0));
   burst(o.x,o.y,'#7bf1d3',46,320);floatText(o.x,o.y-40,'✔ '+o.why,'#7bf1d3',17);showMsg('✔ 回答正确！'+o.why,3.5);
   for(const e of[...enemies])damageEnemy(e,55,true);beep(1318,.22,'triangle',.09)}
- else{shake=12;hurtPlayer(12);burst(o.x,o.y,'#ff3860',40,300);floatText(o.x,o.y-40,'✘ 不是这个','#ff8fa3',17);
-  showMsg('✘ 答错了，水晶爆炸并引来敌人！',3);for(let i=0;i<4;i++)spawnEnemy('chaser');beep(140,.3,'sawtooth',.09)}
- orbs=[];quizT=rand(17,23)}
+ else{shake=12;if(!tutorial)hurtPlayer(12);burst(o.x,o.y,'#ff3860',40,300);floatText(o.x,o.y-40,'✘ 不是这个','#ff8fa3',17);
+  if(tutorial){showMsg('✘ 不对哦，再想想——{1,2} 的子集有几个？',3);setTimeout(()=>{if(tutorial&&tutorial.step===4)spawnTutorialQuiz()},600)}else{showMsg('✘ 答错了，水晶爆炸并引来敌人！',3);for(let i=0;i<4;i++)spawnEnemy('chaser')}beep(140,.3,'sawtooth',.09)}
+ orbs=[];quizT=rand(17,23);if(tutorial&&tutorial.step===4&&arguments[0]&&arguments[0].correct)tutorial.quizDone=true}
 
 /* ---------- 更新 ---------- */
 function update(dt){pollPadMenus();if(msgT>0)msgT-=dt;
@@ -213,7 +215,7 @@ function update(dt){pollPadMenus();if(msgT>0)msgT-=dt;
  if(keys.ShiftLeft||keys.ShiftRight)tryDash();
  P.dashCd-=dt;P.invuln-=dt;
  const dashMul=P.dashT>0?3.1:1;P.dashT-=dt;
- P.x=clamp(P.x+mx*P.speed*dashMul*dt,24,W-24);P.y=clamp(P.y+my*P.speed*dashMul*dt,64,H-24);
+ const _ox=P.x,_oy=P.y;P.x=clamp(P.x+mx*P.speed*dashMul*dt,24,W-24);P.y=clamp(P.y+my*P.speed*dashMul*dt,64,H-24);if(tutorial)tutorial.moveDist+=Math.hypot(P.x-_ox,P.y-_oy);
  if(mx)P.face=mx>0?1:-1;
  if(P.dashT>0)parts.push({x:P.x,y:P.y,vx:-mx*60,vy:-my*60,life:.3,t:0,color:'#7bf1d3',r:9});
  if(useAimPoint&&(mouse.down||keys.Space||mm===0))P.aim=Math.atan2(aimY-P.y,aimX-P.x);
@@ -226,11 +228,11 @@ function update(dt){pollPadMenus();if(msgT>0)msgT-=dt;
    bullets.push({x:P.x+Math.cos(P.aim)*20,y:P.y+Math.sin(P.aim)*20,vx:Math.cos(a)*640,vy:Math.sin(a)*640,
     r:5,dmg:P.dmg,pierce:P.pierce,life:.85,hit:new Set()})}}
  /* 章节机制计时 */
- if(chapter===0){setT-=dt;if(setT<=0){setT=14;let n;do{n=irand(0,SETS.length-1)}while(n===setIdx);setIdx=n;
+ if(chapter===0&&!tutorial){setT-=dt;if(setT<=0){setT=14;let n;do{n=irand(0,SETS.length-1)}while(n===setIdx);setIdx=n;
    showMsg('集合已更换：'+SETS[setIdx].label,3);beep(587,.12,'triangle',.06)}}
  if(chapter===1){if(!zone||runT>zone.until){const a=rand(180,420),b=a+rand(190,300);
    zone={a,b,until:runT+9,root1:a,root2:b};showMsg(`抛物线 f(x)=(x-${Math.round(a/4)})(x-${Math.round(b/4)})：站在两根之间的绿色安全区！`,3.5)}}
- quizT-=dt;if(quizT<=0&&!orbs.length)spawnQuiz();
+ if(!tutorial){quizT-=dt;if(quizT<=0&&!orbs.length)spawnQuiz()}
  spawnT-=dt;if(spawnT<=0){spawnT=Math.max(1.15,2.6-runT/70);spawnWave()}
  /* 子弹 */
  for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
@@ -273,7 +275,7 @@ function update(dt){pollPadMenus();if(msgT>0)msgT-=dt;
  for(const p of parts){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92}
  parts=parts.filter(p=>p.t<p.life);
  for(const t of texts){t.y-=34*dt;t.life-=dt}texts=texts.filter(t=>t.life>0);
- shake=Math.max(0,shake-46*dt)}
+ shake=Math.max(0,shake-46*dt);if(tutorial)updateTutorial(dt)}
 function updateBoss(e,dt,d,dx,dy){e.shootT-=dt;e.chargeT-=dt;
  if(e.y<118)e.y+=70*dt;
  else{const sp=e.speed*(e.hp<e.maxhp*.35?1.45:1);
@@ -292,6 +294,48 @@ function updateBoss(e,dt,d,dx,dy){e.shootT-=dt;e.chargeT-=dt;
  if(e.chargeT<=0){e.chargeT=rand(3.6,5);e.vx=dx/d*430;e.vy=dy/d*430;showMsg('Boss 冲锋！用冲刺躲开',1.4)}
  if(Math.hypot(e.vx,e.vy)>10){e.x+=e.vx*dt;e.y+=e.vy*dt;e.vx*=.94;e.vy*=.94;
   e.x=clamp(e.x,60,W-60);e.y=clamp(e.y,80,H-80)}}
+
+
+/* ---------- 新手教程 ---------- */
+const TUT_STEPS=[
+ {title:'① 移动',body:'手柄左摇杆 / WASD / 左虚拟摇杆 —— 在场上走一圈试试'},
+ {title:'② 瞄准射击',body:'手柄右摇杆推向目标自动开火；键鼠用鼠标瞄准+左键。打掉 3 个靶子！'},
+ {title:'③ 冲刺（无敌帧）',body:'手柄 A / Shift / 右键 —— 冲刺时短暂无敌，躲弹幕和 Boss 冲锋全靠它。冲 2 次'},
+ {title:'④ 核心机制：集合筛选',body:'当前 A = { x | x 是偶数 }。只有偶数敌人能被打伤，奇数有护盾免疫——只打 2 和 4！'},
+ {title:'⑤ 真理水晶',body:'战斗中会刷出问题水晶，射击正确答案：回血+全屏伤害。答错会爆炸引怪哦'},
+ {title:'⑥ 爆发清场',body:'手柄 Y / E —— 爆发能清掉全屏弹幕并重创敌人。被包围时用它，现在试一次！'},
+ {title:'🎉 教程完成！',body:'升级三选一、连击、每章 Boss 都在正式关卡里等你。按 Enter 开始第一章'}];
+function dummy(x,y,label,num){const e=spawnEnemy('chaser');e.x=x;e.y=y;e.speed=0;e.dmg=0;e.hp=e.maxhp=30;e.label=label;if(num!==undefined)e.num=num;return e}
+function startTutorial(){chapter=0;P=newPlayer();P.bombs=2;enemies=[];bullets=[];ebullets=[];gems=[];parts=[];texts=[];orbs=[];boss=null;
+ shake=0;hitstop=0;spawnT=999;kills=0;score=0;combo=0;runT=0;setIdx=1;setT=999;zone=null;msg=null;msgT=0;
+ tutorial={step:0,moveDist:0,dashes:0,bombed:false,quizDone:false,baseKills:0};state='play';beep(659,.15,'triangle',.08)}
+function spawnTutorialQuiz(){const item={q:'集合 {1,2} 的子集个数是？',a:'4',w:['2','3'],why:'2 个元素有 2²=4 个子集'};
+ const opts=shuffle([item.a,...item.w]);
+ orbs=opts.map((t,i)=>{const a=-Math.PI/2+i*TAU/3;
+  return{x:clamp(P.x+Math.cos(a)*200,70,W-70),y:clamp(P.y+Math.sin(a)*150,110,H-90),r:30,text:t,correct:t===item.a,why:item.why,t:0}});
+ showMsg('💎 真理水晶：'+item.q,6)}
+function tutNext(){tutorial.step++;tutorial.baseKills=kills;beep(880,.16,'triangle',.08);burst(P.x,P.y,'#7bf1d3',26,220);
+ const st=tutorial.step;
+ if(st===1){dummy(240,180,'靶');dummy(720,180,'靶');dummy(480,120,'靶')}
+ if(st===3){setIdx=1;dummy(250,200,'2',2);dummy(420,150,'3',3);dummy(560,150,'4',4);dummy(710,200,'5',5)}
+ if(st===4){enemies=[];spawnTutorialQuiz()}
+ if(st===5){for(let i=0;i<8;i++){const a=i/8*TAU;const e=dummy(P.x+Math.cos(a)*170,P.y+Math.sin(a)*140,'怪');e.hp=e.maxhp=60}}
+ if(st===6){enemies=[];orbs=[];ebullets=[];score+=500}}
+function updateTutorial(dt){const t=tutorial;if(!t)return;
+ if(t.step===0&&t.moveDist>340)tutNext();
+ else if(t.step===1&&kills-t.baseKills>=3)tutNext();
+ else if(t.step===2&&t.dashes>=2)tutNext();
+ else if(t.step===3&&kills-t.baseKills>=2){enemies=[];tutNext()}
+ else if(t.step===4&&t.quizDone)tutNext();
+ else if(t.step===5&&t.bombed)tutNext();
+ else if(t.step===6&&(keys.Enter||keys.Space)){tutorial=null;startChapter(0,false)}}
+function drawTutorial(){const t=tutorial,st=TUT_STEPS[t.step];
+ ctx.fillStyle='#0b0a20e6';rr(W/2-360,H-104,720,86,16);ctx.fill();ctx.strokeStyle='#7bf1d3';ctx.lineWidth=2;ctx.stroke();
+ text(st.title,W/2,H-82,19,'#7bf1d3','center',true);
+ text(st.body,W/2,H-52,15,'#eef0ff');
+ for(let i=0;i<TUT_STEPS.length;i++){ctx.fillStyle=i<t.step?'#06d6a0':i===t.step?'#ffd166':'#3a3670';
+  ctx.beginPath();ctx.arc(W/2-66+i*22,H-28,5,0,TAU);ctx.fill()}
+ text('Esc 跳过教程',W-70,H-28,12,'#8f93c9')}
 
 /* ---------- 绘制 ---------- */
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
@@ -350,7 +394,7 @@ function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);
 function drawHUD(){const c=CHAPTERS[chapter];
  ctx.fillStyle='#0b0a20cc';ctx.fillRect(0,0,W,54);ctx.fillStyle=c.color;ctx.fillRect(0,52,W,2);
  text(c.short,18,18,16,c.color,'left',true);
- text(boss?'BOSS 战':`击破 ${Math.min(kills,c.quota)} / ${c.quota}`,18,39,13,'#c9ccff','left');
+ text(tutorial?'🎓 新手教程':boss?'BOSS 战':`击破 ${Math.min(kills,c.quota)} / ${c.quota}`,18,39,13,'#c9ccff','left');
  ctx.fillStyle='#2a2456';rr(170,12,210,16,8);ctx.fill();ctx.fillStyle=P.hp/P.maxhp>.3?'#06d6a0':'#ff3860';
  rr(170,12,210*clamp(P.hp/P.maxhp,0,1),16,8);ctx.fill();
  text(`HP ${Math.ceil(P.hp)}/${P.maxhp}`,275,20,13,'#071018','center',true);
@@ -382,16 +426,16 @@ function drawGame(){ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(
  for(const p of parts){ctx.globalAlpha=1-p.t/p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill()}
  ctx.globalAlpha=1;
  for(const t of texts){ctx.globalAlpha=clamp(t.life,0,1);text(t.t,t.x,t.y,t.size,t.color,'center',true)}
- ctx.globalAlpha=1;ctx.restore();drawHUD()}
-function drawMenu(){chapter=clamp(menuSel,0,4);drawBG();
+ ctx.globalAlpha=1;ctx.restore();drawHUD();if(tutorial)drawTutorial()}
+function drawMenu(){chapter=clamp(menuSel-1,0,4);drawBG();
  text('函 数 秘 境',W/2,74,52,'#fff','center',true);
  text('人教A版数学必修一 · 双摇杆动作肉鸽',W/2,116,18,'#c9ccff');
  text('知识不是答题板——集合决定打谁，抛物线决定站哪，正弦决定怎么躲。',W/2,144,15,'#8f93c9');
- const items=[...CHAPTERS.map((c,i)=>(i<=unlocked?'▶ ':'🔒 ')+c.name),codex?'📖 关闭知识图鉴':'📖 知识图鉴（五章考点）',(muted?'🔇 音效：关':'🔊 音效：开')];
- items.forEach((t,i)=>{const y=196+i*42,sel=i===menuSel;
+ const items=['🎓 新手教程（第一次玩先点这里）',...CHAPTERS.map((c,i)=>(i<=unlocked?'▶ ':'🔒 ')+c.name),codex?'📖 关闭知识图鉴':'📖 知识图鉴（五章考点）',(muted?'🔇 音效：关':'🔊 音效：开')];
+ items.forEach((t,i)=>{const y=176+i*40,sel=i===menuSel;
   ctx.fillStyle=sel?'#3b2a86':'#171233aa';rr(W/2-300,y-24,600,38,12);ctx.fill();
-  if(sel){ctx.strokeStyle=CHAPTERS[clamp(i,0,4)].color;ctx.lineWidth=2;ctx.stroke()}
-  text(t,W/2,y-4,17,i<5&&i>unlocked?'#666b96':'#fff','center',sel)});
+  if(sel){ctx.strokeStyle=CHAPTERS[clamp(i-1,0,4)].color;ctx.lineWidth=2;ctx.stroke()}
+  text(t,W/2,y-4,17,i>=1&&i<6&&(i-1)>unlocked?'#666b96':'#fff','center',sel)});
  if(codex){ctx.fillStyle='#0b0a20f2';rr(90,58,W-180,H-116,18);ctx.fill();ctx.strokeStyle='#6d4cff';ctx.stroke();
   text('📖 必修一知识图鉴',W/2,92,26,'#ffd166','center',true);let y=132;
   CHAPTERS.forEach(c=>{text(c.name,130,y,16,c.color,'left',true);y+=24;
