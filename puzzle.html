@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>函数遗迹 · 数学必修一解谜冒险</title>
+<meta name="description" content="人教A版数学必修一解谜冒险：用集合开门、调抛物线参数搭桥、对齐正弦波。支持手柄、键鼠与触屏。">
+<link rel="stylesheet" href="assets/style.css?v=2">
+</head>
+<body>
+<main id="wrap">
+  <div id="stage">
+    <canvas id="game" width="960" height="540" aria-label="函数遗迹游戏画面"></canvas>
+    <div id="touch-ui" aria-hidden="true">
+      <div id="stick-left" class="stick"><i></i></div>
+      <div id="stick-right" class="stick" style="display:none"><i></i></div>
+      <button id="btn-dash" type="button">互动</button>
+      <button id="btn-bomb" type="button">提示</button>
+    </div>
+  </div>
+  <footer>
+    <span>🎮 手柄：左摇杆移动 · A 互动/确认 · 方向键调参数 · Y 提示 · B 返回</span>
+    <span>⌨️ WASD 移动 · E 互动 · ←→ 选参数 ↑↓ 调整 · Enter 确认 · H 提示</span>
+  </footer>
+</main>
+<script src="assets/puzzle.js?v=1"></script>
+</body>
+</html>
