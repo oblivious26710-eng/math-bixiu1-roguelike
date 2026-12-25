@@ -59,7 +59,7 @@ function spawnEnemy(){const side=irand(0,2);let x,y;
  enemies.push(base)}
 function spawnRunes(){const p=PROBLEMS[bossIdx];
  const opts=shuffle([{t:p.steps[stepDone].t,ok:true},...shuffle(p.traps).slice(0,2).map(t=>({t,ok:false}))]);
- runes=opts.map((o,i)=>({x:210+i*270,y:215,r:52,...o,t:0,hp:1}));
+ runes=opts.map((o,i)=>({x:210+i*270,y:225,r:52,...o,age:0,hp:1}));
  slowmo=1.2;showMsg('⚡ 破招时刻！斩对正确下一步骤：\n第 '+(stepDone+1)+' 步该写什么？',4);beep(1046,.2,'triangle',.09)}
 function hurtPlayer(d){if(P.invuln>0||state!=='play')return;P.hp-=d;P.invuln=.8;shake=Math.max(shake,9);combo=0;
  burst(P.x,P.y,'#ff3860',18,240);beep(150,.16,'sawtooth',.09);
@@ -168,7 +168,7 @@ function update(dt){if(msgT>0)msgT-=dt;
  for(const b of ebullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
   if(Math.hypot(b.x-P.x,b.y-P.y)<b.r+P.r){b.life=0;hurtPlayer(b.dmg)}}
  ebullets=ebullets.filter(b=>b.life>0);
- if(runes)for(const r of runes)r.t+=dt;
+ if(runes)for(const r of runes)r.age+=dt;
  for(const p of parts){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9}
  parts=parts.filter(p=>p.t<p.life);
  for(const t of texts){t.y-=46*dt;t.life-=dt}texts=texts.filter(t=>t.life>0);
@@ -208,14 +208,17 @@ function drawGame(){const p=PROBLEMS[bossIdx];ctx.save();
  ctx.fillStyle='#2a2456';rr(W/2-230,108,460,13,7);ctx.fill();
  ctx.fillStyle=p.color;rr(W/2-230,108,460*(1-stepDone/p.steps.length),13,7);ctx.fill();
  text(p.problem,W/2,140,16,'#fff','center',true);
- if(runes)for(const r of runes){const pulse=1+Math.sin(r.t*6)*.06;
+ if(runes)for(const r of runes){const pulse=1+Math.sin(r.age*6)*.06;
   ctx.save();ctx.translate(r.x,r.y);ctx.scale(pulse,pulse);
   ctx.fillStyle='#3d2408';ctx.strokeStyle='#ffd700';ctx.lineWidth=3;ctx.shadowColor='#ffd700';ctx.shadowBlur=22;
   ctx.beginPath();ctx.moveTo(0,-58);ctx.lineTo(44,0);ctx.lineTo(0,58);ctx.lineTo(-44,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-  const words=r.t;ctx.font='700 15px "PingFang SC","Microsoft YaHei",sans-serif';
-  if(ctx.measureText(words).width>190){const mid=Math.ceil(words.length/2);
-   text(words.slice(0,mid),r.x,r.y-12,15,'#fff','center',true);text(words.slice(mid),r.x,r.y+14,15,'#fff','center',true)}
-  else text(words,r.x,r.y,15,'#fff','center',true)}
+  ctx.font='700 14.5px "PingFang SC","Microsoft YaHei",sans-serif';
+  const lines=[];let cur='';
+  for(const ch of r.t){if(ctx.measureText(cur+ch).width>196&&cur){lines.push(cur);cur=ch}else cur+=ch}
+  if(cur)lines.push(cur);
+  ctx.fillStyle='#0b0a20e6';rr(r.x-112,r.y-lines.length*11-9,224,lines.length*22+18,11);ctx.fill();
+  ctx.strokeStyle='#ffd70088';ctx.lineWidth=1.5;ctx.stroke();
+  lines.forEach((l,i)=>text(l,r.x,r.y+(i-(lines.length-1)/2)*22,14.5,'#fff','center',true))}
  for(const e of enemies){ctx.save();ctx.translate(e.x,e.y);
   ctx.fillStyle=e.flash>0?'#fff':e.color;ctx.beginPath();
   if(e.kind==='tank'){for(let i=0;i<6;i++){const a=i/6*TAU+e.t*2;i===0?ctx.moveTo(Math.cos(a)*e.r,Math.sin(a)*e.r):ctx.lineTo(Math.cos(a)*e.r,Math.sin(a)*e.r)}ctx.closePath()}
@@ -244,9 +247,10 @@ function drawGame(){const p=PROBLEMS[bossIdx];ctx.save();
  /* 答题纸小条 */
  if(stepDone>0){ctx.fillStyle='#fff8e7e8';rr(16,H-34,Math.min(620,stepDone*150),26,7);ctx.fill();
   text('📝 '+p.steps.slice(0,stepDone).map(s=>s.w).join(' → ').slice(-52),26,H-21,12.5,'#2b2118','left')}
- if(msgT>0&&msg){const lines=msg.split('\n');ctx.fillStyle='#0b0a20d9';
-  rr(W/2-410,158,820,lines.length*25+16,13);ctx.fill();ctx.strokeStyle=p.color;ctx.stroke();
-  lines.forEach((l,i)=>text(l,W/2,158+22+i*25,15.5,i===0?'#ffd166':'#fff','center',i===0))}}
+ if(msgT>0&&msg){const lines=(runes?msg.split('\n').slice(0,1):msg.split('\n'));
+  const bh=lines.length*24+14,by=H-bh-44;
+  ctx.fillStyle='#0b0a20d9';rr(W/2-410,by,820,bh,13);ctx.fill();ctx.strokeStyle=p.color;ctx.stroke();
+  lines.forEach((l,i)=>text(l,W/2,by+19+i*24,15,i===0?'#ffd166':'#fff','center',i===0))}}
 function drawMenu(){drawBG('#ffd166');
  text('大 题 连 斩',W/2,78,52,'#fff','center',true);
  text('砍怪攒连击 · 破招时刻斩对解题步骤 · 一刀推进一整道大题',W/2,122,16,'#c9ccff');
